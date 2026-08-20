@@ -43,10 +43,10 @@ func (s ParcelStore) Get(number int) (Parcel, error) {
 	p := Parcel{}
 	err := row.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
-		return p, err
+		return Parcel{}, err
 	}
 	if err != nil {
-		return p, fmt.Errorf("get parcel %d: %w", number, err)
+		return Parcel{}, fmt.Errorf("get parcel %d: %w", number, err)
 	}
 	return p, nil
 }
@@ -54,9 +54,9 @@ func (s ParcelStore) Get(number int) (Parcel, error) {
 func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	// реализуйте чтение строк из таблицы parcel по заданному client
 	// здесь из таблицы может вернуться несколько строк
-	rows, err := s.db.Query("select * from parcel where client = :client", sql.Named("client", client))
+	rows, err := s.db.Query("select number, client, status, address, created_at from parcel where client = :client", sql.Named("client", client))
 	if err != nil {
-		return []Parcel{}, err
+		return nil, fmt.Errorf("query parcels by client %d: %w", client, err)
 	}
 	defer rows.Close()
 	// заполните срез Parcel данными из таблицы
@@ -65,9 +65,12 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 		p := Parcel{}
 		err := rows.Scan(&p.Number, &p.Client, &p.Status, &p.Address, &p.CreatedAt)
 		if err != nil {
-			return []Parcel{}, err
+			return nil, fmt.Errorf("scan parcel: %w", err)
 		}
 		res = append(res, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate parcels: %w", err)
 	}
 
 	return res, nil
